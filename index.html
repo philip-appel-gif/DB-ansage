@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zugdurchsagen – Generator</title>
+<style>
+:root{--blue:#0877d1;--blue2:#005ca9;--line:#c9cdd2;--bg:#f4f5f6;--ink:#20252a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px Arial,Helvetica,sans-serif}
+header{background:#fff;border-bottom:1px solid #d5d9dd;padding:17px max(18px,calc((100% - 1050px)/2));}
+header h1{font-size:25px;margin:0 0 5px}header p{margin:0;color:#626970}
+main{max-width:1050px;margin:22px auto;padding:0 16px 50px;display:grid;grid-template-columns: minmax(0,1fr) minmax(280px,.8fr);gap:18px}
+.panel{background:#fff;border:1px solid #d5d9dd;border-radius:8px;padding:18px;margin-bottom:16px;box-shadow:0 1px 2px #00000008}
+h2{font-size:20px;margin:0 0 15px}h3{font-size:16px;margin:16px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}
+label{font-size:13px;color:#444d55}
+input,select,textarea{width:100%;border:1px solid #bfc5ca;border-radius:4px;padding:9px 10px;font:14px Arial;background:#fff;color:#222;min-width:0}
+textarea{min-height:75px;resize:vertical}
+.checks{display:grid;gap:9px;margin:8px 0}.check{display:flex;align-items:flex-start;gap:8px;font-size:14px}.check input{width:auto;margin:2px 0 0}
+button{border:1px solid #aeb5bb;background:#fff;color:#20252a;border-radius:4px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#f0f5fa}button.primary{background:var(--blue);border-color:var(--blue);color:white}button.primary:hover{background:var(--blue2)}
+button:disabled{opacity:.5;cursor:not-allowed}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.lang button{min-width:56px}.lang button.active{background:var(--blue);border-color:var(--blue);color:white}
+.dynamic{border:1px solid #d8dce0;border-radius:6px;padding:12px;margin:12px 0;background:#fafafa;position:relative}
+.dynamic .remove{position:absolute;right:9px;top:8px;padding:5px 8px}
+.output{white-space:pre-wrap;line-height:1.55;background:#f7f8f9;border:1px solid #d7dce0;border-radius:5px;padding:14px;min-height:150px}
+.small{font-size:12px;color:#68717a}.status{font-size:13px;color:#28633b;min-height:18px;margin-top:8px}
+@media(max-width:760px){main{grid-template-columns:1fr;margin-top:12px}.grid{grid-template-columns:1fr}header h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header><h1>Zugdurchsagen</h1><p>Zugdurchsagen erstellen und mit fester deutscher Stimme anhören</p></header>
+<main>
+<section>
+ <div class="panel">
+  <h2>Zugdaten</h2>
+  <div class="grid">
+   <div class="field"><label for="platform">Gleis</label><input id="platform" value="5"></div>
+   <div class="field"><label for="trainType">Zugart</label><select id="trainType"><option>ICE</option><option>IC</option><option>EC</option><option>RE</option><option>RB</option><option> S-Bahn</option><option>U-Bahn</option><option>Fernbus</option></select></div>
+   <div class="field"><label for="trainNo">Zugnummer</label><input id="trainNo" value="541"></div>
+   <div class="field"><label for="destination">Ziel</label><input id="destination" value="Berlin Gesundbrunnen"></div>
+   <div class="field full"><label for="via">Über</label><input id="via" value="Duisburg Hbf"></div>
+   <div class="field"><label for="hour">Abfahrt (Stunde)</label><input id="hour" type="number" min="0" max="23" value="2"></div>
+   <div class="field"><label for="minute">Abfahrt (Minute)</label><input id="minute" type="number" min="0" max="59" value="22"></div>
+  </div>
+  <div class="toolbar"><button type="button">＋ Gekoppelten Zug hinzufügen</button><button type="button">＋ Zugteilung hinzufügen</button><button type="button">＋ Haltausfall hinzufügen</button></div>
+  <div id="extras"></div>
+  <h3>Informationen und Inhalt</h3>
+  <div class="grid">
+   <div class="field"><label for="until">Heute nur bis</label><input id="until" placeholder="z. B. Köln Hbf"></div>
+   <div class="field"><label for="searchStation">Bahnhof suchen (optional)</label><input id="searchStation" placeholder="Bahnhof suchen"></div>
+   <div class="field full"><label for="wagon">Wagenreihung und Ausstattung</label><textarea id="wagon" placeholder="z. B. Wagen 1–3 in Fahrtrichtung vorne ..."></textarea></div>
+  </div>
+ </div>
+ <div class="panel">
+  <h2>Information</h2>
+  <div class="checks">
+   <label class="check"><input type="checkbox" id="announceInfo"> Ankunftsinformation (Ziel, Halt und Abfahrtszeit)</label>
+   <label class="check"><input type="checkbox" id="repeat" checked> Bei Gleiswechsel wiederholen</label>
+   <label class="check"><input type="checkbox" id="opposite"> Direkt gegenüber (Zug steht am gegenüberliegenden Gleis)</label>
+   <label class="check"><input type="checkbox" id="cancel"> Zugausfall</label>
+   <label class="check"><input type="checkbox" id="replacement" checked> Reisealternativen bei Zugausfall</label>
+   <label class="check"><input type="checkbox" id="compensation"> Wir bitten um Entschuldigung</label>
+  </div>
+  <div class="grid">
+   <div class="field"><label for="platformChange">Gleiswechsel zu</label><input id="platformChange" placeholder="z. B. 0"></div>
+   <div class="field"><label for="delay">Verspätung (Minuten)</label><input id="delay" type="number" min="0" placeholder="–"></div>
+   <div class="field full"><label for="reason">Grund / Zusatzinformation</label><input id="reason" placeholder="z. B. aufgrund einer technischen Störung"></div>
+  </div>
+  <div class="toolbar"><button type="button">＋ Zusatzhalt hinzufügen</button></div>
+  <div class="lang toolbar" aria-label="Sprachen"><button class="active" data-lang="de">DE</button><button data-lang="en">EN</button><button data-lang="fr">FR</button><button data-lang="nl">NL</button></div>
+ </div>
+ <div class="panel">
+  <h2>Sonderansagen</h2>
+  <div class="field"><label for="special">Eigene Sonderansage</label><textarea id="special" placeholder="Text für eine zusätzliche Ansage ..."></textarea></div>
+  <div class="toolbar"><button class="primary">Durchsage erstellen</button></div>
+ </div>
+</section>
+<section>
+ <div class="panel">
+  <h2>Ihre nächsten Anschlüsse</h2>
+  <div id="connections"></div>
+  <button type="button">＋ Anschluss hinzufügen</button>
+ </div>
+ <div class="panel">
+  <h2>Zugdurchfahrt</h2>
+  <div class="grid">
+   <div class="field"><label for="passPlatform">Gleis</label><input id="passPlatform" value="0"></div>
+   <div class="field"><label for="passTrain">Zugnummer</label><input id="passTrain" placeholder="z. B. 123"></div>
+   <div class="field full"><label for="passText">Zusatztext</label><input id="passText" placeholder="z. B. Durchfahrt – bitte Abstand halten"></div>
+  </div>
+ </div>
+ <div class="panel">
+  <h2>Durchsage & Stimme 🔊</h2>
+  <div class="field"><label>Fest eingestellte Stimme</label><div style="padding:10px;border:1px solid #bfc5ca;border-radius:4px;background:#f4f6f8">Bahnhofsdurchsage · Deutsch · nicht änderbar</div></div>
+  <p class="small">Feste deutsche Bahnhofsstimme · Auswahl gesperrt</p>
+  <div class="toolbar"><button class="primary">▶ Durchsage abspielen</button><button type="button" id="stopSpeech">■ Stoppen</button><button>Text kopieren</button></div>
+  <p class="small">Die Ansage nutzt immer dieselbe festgelegte deutsche Systemstimme. Dein Gerät muss Sprachausgabe unterstützen.</p>
+  <div id="speechStatus" class="status" aria-live="polite"></div>
+ </div>
+ <div class="panel">
+  <h2>Erstellte Durchsage</h2>
+  <div id="output" class="output">Hier erscheint deine fertige Zugdurchsage.</div>
+ </div>
+</section>
+</main>
+<script>
+'use strict';
+let language = 'de';
+let currentText = '';
+const byId = id => document.getElementById(id);
+const value = id => (byId(id)?.value || '').trim();
+
+function addBox(title, fields) {
+  const box = document.createElement('div');
+  box.className = 'dynamic';
+  box.innerHTML = `<button type="button" class="remove">Entfernen</button><h3>${title}</h3><div class="grid">${fields.map((f,i)=>`<div class="field"><label>${f[0]}</label><input placeholder="${f[1]}" aria-label="${f[0]}"></div>`).join('')}</div>`;
+  byId('extras').appendChild(box);
+}
+function addTrain(){ addBox('Gekoppelter Zug', [['Zugart','ICE'],['Zugnummer','z. B. 123'],['Ziel','Zielbahnhof']]); }
+function addPart(){ addBox('Zugteilung', [['Zugteil fährt nach','Zielbahnhof'],['Wagennummern','z. B. Wagen 1–5']]); }
+function addStop(){ addBox('Haltausfall', [['Bahnhof','Bahnhofname'],['Ersatzhalt','Ersatzbahnhof']]); }
+function addExtra(){ addBox('Zusatzhalt / Zusatzinformation', [['Information','Zusätzliche Information']]); }
+let connectionCount = 0;
+function addConnection(){
+  connectionCount++;
+  const d=document.createElement('div'); d.className='dynamic connection';
+  d.innerHTML=`<button type="button" class="remove">Entfernen</button><h3>Anschluss ${connectionCount}</h3>
+  <div class="grid">
+   <div class="field"><label>Zugart</label><select><option>ICE</option><option>IC</option><option>RE</option><option>RB</option><option>S-Bahn</option></select></div>
+   <div class="field"><label>Zugnummer</label><input placeholder="z. B. 501"></div>
+   <div class="field"><label>Gleis</label><input placeholder="z. B. 4"></div>
+   <div class="field"><label>Ziel</label><input placeholder="Zielbahnhof"></div>
+   <div class="field"><label>Abfahrt Stunde</label><input type="number" min="0" max="23" placeholder="Stunde"></div>
+   <div class="field"><label>Abfahrt Minute</label><input type="number" min="0" max="59" placeholder="Minute"></div>
+   <div class="field full"><label>Über</label><input placeholder="Zwischenhalte"></div>
+  </div>`;
+  byId('connections').appendChild(d);
+}
+function generate(){
+  const type=value('trainType'), no=value('trainNo'), dest=value('destination'), via=value('via');
+  const time=String(value('hour')||'0').padStart(2,'0')+':'+String(value('minute')||'0').padStart(2,'0');
+  let s='';
+  if(language==='de'){
+    if(byId('cancel').checked){
+      s=`Achtung, eine wichtige Information: Der ${type} ${no} nach ${dest} fällt heute leider aus.`;
+      if(byId('replacement').checked) s+=' Bitte nutzen Sie eine alternative Reisemöglichkeit.';
+    } else {
+      s=`Meine Damen und Herren, auf Gleis ${value('platform')} steht der ${type} ${no} nach ${dest}.`;
+      if(via) s+=` Der Zug fährt über ${via}.`;
+      s+=` Die Abfahrt ist planmäßig um ${time} Uhr.`;
+    }
+    if(value('platformChange')) s+=` Achtung, der Zug fährt heute abweichend von Gleis ${value('platformChange')}.`;
+    if(value('delay')) s+=` Der Zug hat voraussichtlich ${value('delay')} Minuten Verspätung.`;
+    if(value('reason')) s+=` Grund dafür ist: ${value('reason')}.`;
+    if(byId('opposite').checked) s+=' Der Zug steht am gegenüberliegenden Gleis.';
+    if(value('until')) s+=` Dieser Zug fährt heute nur bis ${value('until')}.`;
+    if(value('wagon')) s+=` ${value('wagon')}`;
+    document.querySelectorAll('.connection').forEach(c=>{
+      const ins=c.querySelectorAll('input');
+      const kind=c.querySelector('select')?.value || 'Zug';
+      const no2=ins[0]?.value || '';
+      const track=ins[1]?.value || 'unbekannt';
+      const dest2=ins[2]?.value || 'unbekannt';
+      const hh=ins[3]?.value, mm=ins[4]?.value;
+      s+=` Anschluss ${kind} ${no2} nach ${dest2} auf Gleis ${track}`;
+      if(hh!==undefined && (hh||mm)) s+=`, Abfahrt ${String(hh||'0').padStart(2,'0')}:${String(mm||'0').padStart(2,'0')} Uhr`;
+      s+='.';
+    });
+    document.querySelectorAll('#extras .dynamic input').forEach(inp=>{if(inp.value.trim())s+=` ${inp.value.trim()}.`;});
+    if(byId('compensation').checked) s+=' Wir bitten um Entschuldigung.';
+    if(value('special')) s+=' '+value('special');
+  } else if(language==='en'){
+    s=byId('cancel').checked?`Attention: The ${type} ${no} to ${dest} is cancelled.`:`Ladies and gentlemen, the ${type} ${no} to ${dest} is ready to depart from platform ${value('platform')}. Departure is scheduled for ${time}.`;
+    if(value('delay'))s+=` The train is delayed by approximately ${value('delay')} minutes.`;
+    if(value('reason'))s+=` Reason: ${value('reason')}.`;
+  } else if(language==='fr'){
+    s=byId('cancel').checked?`Attention : le train ${type} ${no} à destination de ${dest} est supprimé.`:`Mesdames et messieurs, le ${type} ${no} à destination de ${dest} partira de la voie ${value('platform')} à ${time}.`;
+  } else {
+    s=byId('cancel').checked?`Let op: de ${type} ${no} naar ${dest} is uitgevallen.`:`Dames en heren, de ${type} ${no} naar ${dest} vertrekt vanaf spoor ${value('platform')} om ${time}.`;
+  }
+  if(byId('announceInfo').checked && language==='de') s=`Ankunftsinformation: ${s}`;
+  if(byId('compensation').checked && language!=='de') s+=' We apologize for the inconvenience.';
+  currentText=s;
+  byId('output').textContent=s || 'Bitte gib zuerst die Zugdaten ein.';
+  return s;
+}
+let lockedGermanVoice = null;
+function fixedVoiceFor(){
+  if(!('speechSynthesis' in window)) return null;
+  const voices=window.speechSynthesis.getVoices();
+  if(!lockedGermanVoice){
+    lockedGermanVoice = voices.find(v=>/^de([-_]|$)/i.test(v.lang)) || null;
+  }
+  return lockedGermanVoice;
+}
+function speak(){
+  const text=generate();
+  if(!text) return;
+  if(!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)){
+    byId('speechStatus').textContent='Dein Browser unterstützt leider keine Sprachausgabe. Bitte öffne die Datei in Safari oder Chrome.';
+    return;
+  }
+  try{
+    window.speechSynthesis.cancel();
+    const utterance=new SpeechSynthesisUtterance(text);
+    utterance.lang='de-DE';
+    utterance.rate=0.88;
+    utterance.pitch=1;
+    const voice=fixedVoiceFor();
+    if(voice) utterance.voice=voice;
+    utterance.onstart=()=>byId('speechStatus').textContent='Durchsage wird abgespielt …';
+    utterance.onend=()=>byId('speechStatus').textContent='Durchsage beendet.';
+    utterance.onerror=()=>byId('speechStatus').textContent='Die Sprachausgabe wurde vom Browser blockiert oder ist nicht verfügbar.';
+    window.speechSynthesis.speak(utterance);
+  }catch(err){
+    byId('speechStatus').textContent='Sprachausgabe fehlgeschlagen: '+err.message;
+  }
+}
+async function copyText(){
+  const text=currentText || generate();
+  try{
+    if(navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+    else {
+      const area=document.createElement('textarea'); area.value=text; document.body.appendChild(area);
+      area.select(); document.execCommand('copy'); area.remove();
+    }
+    byId('speechStatus').textContent='Text kopiert.';
+  }catch(e){byId('speechStatus').textContent='Kopieren nicht möglich.';}
+}
+
+function bindButton(textPart, handler){
+  const button=[...document.querySelectorAll('button')].find(b=>b.textContent.trim().includes(textPart));
+  if(button) button.addEventListener('click', handler);
+}
+bindButton('Gekoppelten Zug', addTrain);
+bindButton('Zugteilung', addPart);
+bindButton('Haltausfall', addStop);
+bindButton('Zusatzhalt', addExtra);
+bindButton('Anschluss hinzufügen', addConnection);
+bindButton('Durchsage erstellen', generate);
+bindButton('Durchsage abspielen', speak);
+bindButton('Text kopieren', copyText);
+byId('stopSpeech').addEventListener('click', ()=>{
+  if('speechSynthesis' in window) window.speechSynthesis.cancel();
+  byId('speechStatus').textContent='Durchsage gestoppt.';
+});
+document.querySelectorAll('.dynamic .remove').forEach(button=>{
+  button.addEventListener('click',()=>{button.closest('.dynamic')?.remove();generate();});
+});
+document.querySelectorAll('.lang button').forEach(button=>{
+  button.addEventListener('click',()=>{
+    language=button.dataset.lang;
+    document.querySelectorAll('.lang button').forEach(x=>x.classList.toggle('active',x===button));
+    generate();
+  });
+});
+document.addEventListener('click',e=>{
+  const remove=e.target.closest('button.remove');
+  if(remove){remove.closest('.dynamic')?.remove();generate();}
+});
+document.addEventListener('input',e=>{if(e.target.matches('input,textarea,select'))generate();});
+document.addEventListener('change',e=>{if(e.target.matches('input,textarea,select'))generate();});
+generate();
+</script>
+</body></html>
